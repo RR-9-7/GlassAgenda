@@ -26,7 +26,7 @@
 
 <br/>
 
-<img src="docs/screenshots/crystal_calendar.png" width="840" alt="Хрустальный календарь с точками событий и расписанием дня" />
+<img src="docs/screenshots/crystal_calendar.png" width="560" alt="Встроенный хрустальный календарь с точками событий и расписанием дня" />
 
 </div>
 

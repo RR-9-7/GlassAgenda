@@ -26,7 +26,7 @@
 
 <br/>
 
-<img src="docs/screenshots/crystal_calendar.png" width="840" alt="Crystal Calendar Popover with Event Dots & Daily Schedule" />
+<img src="docs/screenshots/crystal_calendar.png" width="560" alt="Crystal Calendar View with Event Dots & Daily Schedule" />
 
 </div>
 

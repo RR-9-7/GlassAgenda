@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -78,7 +79,7 @@ from ..writer import (
     restore_line,
     set_task_status,
 )
-from .calendar_popover import CrystalCalendarPopover
+from .calendar_popover import CrystalCalendarView
 from .glass_backdrop import FrostedWallpaperBackdrop
 from .icons import vector_icon
 from .task_card import TaskCard
@@ -297,24 +298,20 @@ class AgendaMainWidget(QWidget):
         self._hovered = False
         self._menu_open = False
 
-        # Calendar popover state (hover-peek vs click-pin)
+        # Inline Calendar view state (hover=peek inside widget, click=pin open)
         self._external_cal_events: list[CalendarEvent] = []
         self._has_external_feeds: bool = any(c.enabled for c in self.cfg.calendars)
         self._cal_trigger_hovered: bool = False
-        self._cal_popover_hovered: bool = False
+        self._cal_preview: bool = False
+        self._cal_pinned: bool = False
         self._cal_hover_open_timer = QTimer(self)
         self._cal_hover_open_timer.setSingleShot(True)
         self._cal_hover_open_timer.setInterval(130)
         self._cal_hover_open_timer.timeout.connect(self._open_calendar_preview)
         self._cal_hover_close_timer = QTimer(self)
         self._cal_hover_close_timer.setSingleShot(True)
-        self._cal_hover_close_timer.setInterval(240)
+        self._cal_hover_close_timer.setInterval(160)
         self._cal_hover_close_timer.timeout.connect(self._maybe_close_calendar_preview)
-        self._calendar_popover = CrystalCalendarPopover(self.cfg, self._backdrop, parent=None)
-        self._calendar_popover.hover_changed.connect(self._on_calendar_popover_hover)
-        self._calendar_popover.refresh_requested.connect(self.calendar_refresh_requested.emit)
-        self._calendar_popover.settings_requested.connect(self._on_calendar_settings_clicked)
-        self._calendar_popover.closed_by_user.connect(self._refresh_calendar_button_icon)
 
         self._undo_info: tuple[str, int, str, str] | None = None
         self._undo_file_snapshot: tuple[str, str] | None = None
@@ -458,8 +455,18 @@ class AgendaMainWidget(QWidget):
         sep.setObjectName("HairlineSep")
         root.addWidget(sep)
 
+        # --- Stacked Body: Page 0 = Agenda List, Page 1 = Embedded Crystal Calendar ---
+        self._body_stack = QStackedWidget(self)
+        self._body_stack.setStyleSheet("background: transparent;")
+
+        self._agenda_page = QWidget(self._body_stack)
+        self._agenda_page.setStyleSheet("background: transparent;")
+        agenda_v = QVBoxLayout(self._agenda_page)
+        agenda_v.setContentsMargins(0, 0, 0, 0)
+        agenda_v.setSpacing(5)
+
         # --- Active Focus / Pomodoro Banner ---
-        self._focus_banner = QFrame(self)
+        self._focus_banner = QFrame(self._agenda_page)
         self._focus_banner.setObjectName("FocusBanner")
         fb_v = QVBoxLayout(self._focus_banner)
         fb_v.setContentsMargins(8, 5, 7, 5)
@@ -508,29 +515,29 @@ class AgendaMainWidget(QWidget):
         fb_v.addWidget(self._focus_progress)
 
         self._focus_banner.hide()
-        root.addWidget(self._focus_banner)
+        agenda_v.addWidget(self._focus_banner)
 
         # --- Collapsible Search Bar ---
-        self._search_input = QLineEdit(self)
+        self._search_input = QLineEdit(self._agenda_page)
         self._search_input.setObjectName("SearchInput")
         self._search_input.setClearButtonEnabled(True)
         self._search_input.textChanged.connect(self._on_search_changed)
         self._search_input.hide()
-        root.addWidget(self._search_input)
+        agenda_v.addWidget(self._search_input)
 
         # --- Sleek Single-Row Dropdown Controls ---
         dd_row = QHBoxLayout()
         dd_row.setContentsMargins(0, 0, 0, 0)
         dd_row.setSpacing(4)
 
-        self._btn_horizon_dd = QPushButton(self)
+        self._btn_horizon_dd = QPushButton(self._agenda_page)
         self._btn_horizon_dd.setObjectName("DropdownBtn")
         self._btn_horizon_dd.setCursor(Qt.PointingHandCursor)
         self._btn_horizon_dd.setLayoutDirection(Qt.RightToLeft)
         self._btn_horizon_dd.clicked.connect(self._open_horizon_menu)
         dd_row.addWidget(self._btn_horizon_dd)
 
-        self._btn_source_dd = QPushButton(self)
+        self._btn_source_dd = QPushButton(self._agenda_page)
         self._btn_source_dd.setObjectName("DropdownBtn")
         self._btn_source_dd.setCursor(Qt.PointingHandCursor)
         self._btn_source_dd.setLayoutDirection(Qt.RightToLeft)
@@ -539,17 +546,17 @@ class AgendaMainWidget(QWidget):
 
         dd_row.addStretch(1)
 
-        self._btn_group_dd = QPushButton(self)
+        self._btn_group_dd = QPushButton(self._agenda_page)
         self._btn_group_dd.setObjectName("DropdownBtn")
         self._btn_group_dd.setCursor(Qt.PointingHandCursor)
         self._btn_group_dd.setLayoutDirection(Qt.RightToLeft)
         self._btn_group_dd.clicked.connect(self._open_group_menu)
         dd_row.addWidget(self._btn_group_dd)
 
-        root.addLayout(dd_row)
+        agenda_v.addLayout(dd_row)
 
         # --- Scrollable Compact Task List ---
-        self._scroll = QScrollArea(self)
+        self._scroll = QScrollArea(self._agenda_page)
         self._scroll.setObjectName("TaskScroll")
         self._scroll.setWidgetResizable(True)
         self._scroll.setFrameShape(QFrame.NoFrame)
@@ -561,10 +568,10 @@ class AgendaMainWidget(QWidget):
         self._list_layout.setSpacing(1)
         self._list_layout.addStretch(1)
         self._scroll.setWidget(self._list_container)
-        root.addWidget(self._scroll, 1)
+        agenda_v.addWidget(self._scroll, 1)
 
         # --- Minimal Undo Toast ---
-        self._undo_toast = QFrame(self)
+        self._undo_toast = QFrame(self._agenda_page)
         self._undo_toast.setObjectName("UndoToast")
         ut_lay = QHBoxLayout(self._undo_toast)
         ut_lay.setContentsMargins(9, 4, 7, 4)
@@ -580,7 +587,18 @@ class AgendaMainWidget(QWidget):
         self._btn_undo.clicked.connect(self._perform_undo)
         ut_lay.addWidget(self._btn_undo)
         self._undo_toast.hide()
-        root.addWidget(self._undo_toast)
+        agenda_v.addWidget(self._undo_toast)
+
+        self._body_stack.addWidget(self._agenda_page)
+
+        # Page 1: Embedded Crystal Calendar (shares exact same glass slab!)
+        self._calendar_view = CrystalCalendarView(self.cfg, self._body_stack)
+        self._calendar_view.refresh_requested.connect(self.calendar_refresh_requested.emit)
+        self._calendar_view.settings_requested.connect(self._on_calendar_settings_clicked)
+        self._calendar_view.close_requested.connect(self._close_calendar_view)
+        self._body_stack.addWidget(self._calendar_view)
+
+        root.addWidget(self._body_stack, 1)
 
         self.refresh_localization()
         self._refresh_icons()
@@ -773,9 +791,6 @@ class AgendaMainWidget(QWidget):
     def cleanup_native(self) -> None:
         self._cal_hover_open_timer.stop()
         self._cal_hover_close_timer.stop()
-        if self._calendar_popover.isVisible():
-            self._calendar_popover.hide()
-        self._calendar_popover.close()
         if IS_WIN:
             unregister_global_hotkey(int(self.winId()), HOTKEY_QUICK_ADD_ID)
 
@@ -981,7 +996,7 @@ class AgendaMainWidget(QWidget):
         self._refresh_icons()
         self._apply_native_effects()
         self._update_chrome_visibility(animate=False)
-        self._calendar_popover.apply_theme()
+        self._calendar_view.apply_theme()
         self.update()
         self.render_tasks()
 
@@ -993,71 +1008,65 @@ class AgendaMainWidget(QWidget):
         self._sync_calendar_popover_events()
 
     def set_calendar_syncing(self, syncing: bool) -> None:
-        self._calendar_popover.set_syncing(syncing)
+        self._calendar_view.set_syncing(syncing)
 
     def _sync_calendar_popover_events(self) -> None:
         combined = list(self._external_cal_events)
         if self.cfg.window.calendar_show_tasks:
             combined.extend(tasks_to_calendar_events(self._all_tasks))
-        self._calendar_popover.set_events(combined, self._has_external_feeds)
+        self._calendar_view.set_events(combined, self._has_external_feeds)
 
     def _refresh_calendar_button_icon(self) -> None:
         t = self.cfg.theme
-        pinned = self._calendar_popover.isVisible() and self._calendar_popover.is_pinned
-        col = t.accent_color if pinned else t.text_color
-        alpha = 235 if (pinned or self._cal_trigger_hovered or self._hovered) else 150
+        active = self._cal_pinned or self._cal_preview
+        col = t.accent_color if active else t.text_color
+        alpha = 240 if (active or self._cal_trigger_hovered or self._hovered) else 150
         self._btn_calendar.setIcon(vector_icon("calendar", col, 13, 1.35, alpha))
         self._btn_calendar.setIconSize(QSize(13, 13))
-        self._btn_calendar.setProperty("active", pinned)
+        self._btn_calendar.setProperty("active", self._cal_pinned)
         self._btn_calendar.style().unpolish(self._btn_calendar)
         self._btn_calendar.style().polish(self._btn_calendar)
 
-    def _calendar_anchor_rect(self) -> QRect:
-        tl = self._btn_calendar.mapToGlobal(QPoint(0, 0))
-        return QRect(tl, self._btn_calendar.size())
-
     def _open_calendar_preview(self) -> None:
-        if self._calendar_popover.isVisible() and self._calendar_popover.is_pinned:
-            return
-        if not self._cal_trigger_hovered:
+        if self._cal_pinned or not self._cal_trigger_hovered:
             return
         self._sync_calendar_popover_events()
-        self._calendar_popover.show_near(self._calendar_anchor_rect(), self.geometry(), pinned=False)
+        self._cal_preview = True
+        self._calendar_view.set_pinned(False)
+        self._body_stack.setCurrentIndex(1)
         self._refresh_calendar_button_icon()
 
     def _maybe_close_calendar_preview(self) -> None:
-        if self._calendar_popover.is_pinned:
+        if self._cal_pinned or self._cal_trigger_hovered:
             return
-        if self._cal_trigger_hovered or self._cal_popover_hovered:
-            return
-        if self._calendar_popover.isVisible():
-            self._calendar_popover.hide()
+        if self._cal_preview:
+            self._cal_preview = False
+            self._body_stack.setCurrentIndex(0)
             self._refresh_calendar_button_icon()
+
+    def _close_calendar_view(self) -> None:
+        self._cal_hover_open_timer.stop()
+        self._cal_hover_close_timer.stop()
+        self._cal_pinned = False
+        self._cal_preview = False
+        self._calendar_view.set_pinned(False)
+        self._body_stack.setCurrentIndex(0)
+        self._refresh_calendar_button_icon()
 
     def _on_calendar_button_clicked(self) -> None:
         self._cal_hover_open_timer.stop()
         self._cal_hover_close_timer.stop()
-        if self._calendar_popover.isVisible() and self._calendar_popover.is_pinned:
-            self._calendar_popover.set_pinned(False)
-            self._calendar_popover.hide()
+        if self._cal_pinned:
+            self._close_calendar_view()
         else:
             self._sync_calendar_popover_events()
-            self._calendar_popover.show_near(
-                self._calendar_anchor_rect(), self.geometry(), pinned=True
-            )
-        self._refresh_calendar_button_icon()
-
-    def _on_calendar_popover_hover(self, entered: bool) -> None:
-        self._cal_popover_hovered = entered
-        if entered:
-            self._cal_hover_close_timer.stop()
-        elif not self._calendar_popover.is_pinned:
-            self._cal_hover_close_timer.start()
+            self._cal_pinned = True
+            self._cal_preview = False
+            self._calendar_view.set_pinned(True)
+            self._body_stack.setCurrentIndex(1)
+            self._refresh_calendar_button_icon()
 
     def _on_calendar_settings_clicked(self) -> None:
-        self._calendar_popover.set_pinned(False)
-        self._calendar_popover.hide()
-        self._refresh_calendar_button_icon()
         self.calendar_settings_requested.emit()
 
     def reload_tasks(self) -> None:
@@ -1303,13 +1312,13 @@ class AgendaMainWidget(QWidget):
                 self._cal_trigger_hovered = True
                 self._cal_hover_close_timer.stop()
                 self._refresh_calendar_button_icon()
-                if not self._calendar_popover.isVisible():
+                if not self._cal_pinned and not self._cal_preview:
                     self._cal_hover_open_timer.start()
             elif event.type() == QEvent.Leave:
                 self._cal_trigger_hovered = False
                 self._cal_hover_open_timer.stop()
                 self._refresh_calendar_button_icon()
-                if self._calendar_popover.isVisible() and not self._calendar_popover.is_pinned:
+                if self._cal_preview and not self._cal_pinned:
                     self._cal_hover_close_timer.start()
         elif isinstance(watched, QPushButton) and watched.objectName() == "SectionDropdownBtn":
             if event.type() == QEvent.Enter:
@@ -1531,6 +1540,8 @@ class AgendaMainWidget(QWidget):
         self.render_tasks()
 
     def _toggle_search(self) -> None:
+        if self._cal_pinned or self._cal_preview:
+            self._close_calendar_view()
         self._search_visible = not self._search_visible
         self._btn_search.setProperty("active", self._search_visible)
         self._btn_search.style().unpolish(self._btn_search)
@@ -1694,6 +1705,9 @@ class AgendaMainWidget(QWidget):
         super().mouseReleaseEvent(event)
 
     def keyPressEvent(self, event) -> None:
+        if event.key() == Qt.Key_Escape and (self._cal_pinned or self._cal_preview):
+            self._close_calendar_view()
+            return
         if event.modifiers() & Qt.ControlModifier:
             if event.key() == Qt.Key_F:
                 self._toggle_search()

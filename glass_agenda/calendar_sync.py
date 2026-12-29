@@ -955,8 +955,8 @@ def events_for_day(events: list[CalendarEvent], day: date) -> list[CalendarEvent
     matched.sort(
         key=lambda e: (
             0 if e.all_day else 1,
-            1 if e.is_task else 0,
             e.start.hour * 60 + e.start.minute,
+            1 if e.is_task else 0,
             e.title.lower(),
         )
     )
