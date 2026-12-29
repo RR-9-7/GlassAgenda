@@ -91,6 +91,28 @@ def render_icon_pixmap(
         path.lineTo(6.2 * u, 12.0 * u)
         p.drawPath(path)
 
+    elif name == "chevron_left":
+        path = QPainterPath()
+        path.moveTo(9.8 * u, 4.0 * u)
+        path.lineTo(5.8 * u, 8.0 * u)
+        path.lineTo(9.8 * u, 12.0 * u)
+        p.drawPath(path)
+
+    elif name == "calendar":
+        p.drawRoundedRect(QRectF(2.2 * u, 3.6 * u, 11.6 * u, 10.2 * u), 2.2 * u, 2.2 * u)
+        p.drawLine(QPointF(2.4 * u, 7.0 * u), QPointF(13.6 * u, 7.0 * u))
+        p.drawLine(QPointF(5.4 * u, 2.0 * u), QPointF(5.4 * u, 4.4 * u))
+        p.drawLine(QPointF(10.6 * u, 2.0 * u), QPointF(10.6 * u, 4.4 * u))
+        # Subtle minimal date dots inside calendar grid
+        p.setPen(Qt.NoPen)
+        p.setBrush(c)
+        for dx, dy in ((5.3, 9.5), (8.0, 9.5), (10.7, 9.5), (5.3, 11.7), (8.0, 11.7)):
+            p.drawEllipse(QPointF(dx * u, dy * u), 0.72 * u, 0.72 * u)
+
+    elif name == "pin":
+        p.drawEllipse(QRectF(5.0 * u, 2.4 * u, 6.0 * u, 6.0 * u))
+        p.drawLine(QPointF(8.0 * u, 8.4 * u), QPointF(8.0 * u, 13.8 * u))
+
     elif name == "play":
         path = QPainterPath()
         path.moveTo(5.2 * u, 3.6 * u)

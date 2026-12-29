@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from enum import Enum, IntEnum
 from typing import Optional
 
@@ -271,6 +271,9 @@ class ThemeConfig:
     auto_hide_chrome: bool = True   # Hide toolbar icons, button frames & scrollbar at rest
     window_shadow: bool = False     # Flush on desktop by default (no floating window shadow)
     molasses: int = 65              # 0..100% viscous hover trail smoothness
+    bg_image_path: str = ""         # Optional custom background artwork path
+    bg_image_opacity: int = 80      # 0..100% blend with live desktop wallpaper (100% = full replace)
+    bg_image_blur: int = 0          # 0..40 px Gaussian blur applied to custom image
 
     def to_dict(self) -> dict:
         return self.__dict__.copy()
@@ -300,6 +303,8 @@ class WindowConfig:
     pomodoro_minutes: int = 25
     global_hotkey: str = "Ctrl+Alt+Space"
     autostart: bool = False
+    calendar_show_tasks: bool = True
+    calendar_refresh_minutes: int = 15
 
     def to_dict(self) -> dict:
         return self.__dict__.copy()
@@ -312,14 +317,80 @@ class WindowConfig:
 
 
 @dataclass
+class CalendarFeedConfig:
+    id: str
+    name: str
+    provider: str = "google"  # "google" | "icloud" | "outlook" | "yandex" | "caldav" | "apple_local" | "local_ics" | "ics"
+    url: str = ""             # .ics URL, webcal:// URL, CalDAV URL, or local .ics file path
+    username: str = ""        # Optional CalDAV username / email
+    password: str = ""        # Optional CalDAV app-specific password
+    color: str = "#7C9EE8"
+    enabled: bool = True
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "provider": self.provider,
+            "url": self.url,
+            "username": self.username,
+            "password": self.password,
+            "color": self.color,
+            "enabled": self.enabled,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> CalendarFeedConfig:
+        return cls(
+            id=str(data.get("id", "")),
+            name=str(data.get("name", "Calendar")),
+            provider=str(data.get("provider", "ics")),
+            url=str(data.get("url", "")),
+            username=str(data.get("username", "")),
+            password=str(data.get("password", "")),
+            color=str(data.get("color", "#7C9EE8")),
+            enabled=bool(data.get("enabled", True)),
+        )
+
+
+@dataclass
+class CalendarEvent:
+    uid: str
+    title: str
+    start: datetime
+    end: datetime
+    all_day: bool = False
+    calendar_id: str = ""
+    calendar_name: str = ""
+    color: str = "#7C9EE8"
+    location: str = ""
+    url: str = ""
+    is_task: bool = False
+
+    def occurs_on(self, day: date) -> bool:
+        s_day = self.start.date()
+        e_day = self.end.date()
+        if self.all_day:
+            # All-day end is exclusive when end > start (RFC 5545), inclusive if equal
+            if e_day > s_day and self.end.hour == 0 and self.end.minute == 0:
+                return s_day <= day < e_day
+            return s_day <= day <= e_day
+        if e_day > s_day and self.end.hour == 0 and self.end.minute == 0 and self.end.second == 0:
+            return s_day <= day < e_day
+        return s_day <= day <= e_day
+
+
+@dataclass
 class AppConfig:
     sources: list[SourceConfig] = field(default_factory=list)
+    calendars: list[CalendarFeedConfig] = field(default_factory=list)
     theme: ThemeConfig = field(default_factory=ThemeConfig)
     window: WindowConfig = field(default_factory=WindowConfig)
 
     def to_dict(self) -> dict:
         return {
             "sources": [s.to_dict() for s in self.sources],
+            "calendars": [c.to_dict() for c in self.calendars],
             "theme": self.theme.to_dict(),
             "window": self.window.to_dict(),
         }
@@ -327,6 +398,7 @@ class AppConfig:
     @classmethod
     def from_dict(cls, data: dict) -> AppConfig:
         sources = [SourceConfig.from_dict(s) for s in data.get("sources", [])]
+        calendars = [CalendarFeedConfig.from_dict(c) for c in data.get("calendars", [])]
         theme = ThemeConfig.from_dict(data.get("theme", {}))
         window = WindowConfig.from_dict(data.get("window", {}))
-        return cls(sources=sources, theme=theme, window=window)
+        return cls(sources=sources, calendars=calendars, theme=theme, window=window)

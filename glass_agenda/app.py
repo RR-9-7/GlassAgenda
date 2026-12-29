@@ -21,6 +21,7 @@ from PySide6.QtGui import (
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
+from .calendar_sync import CalendarSyncManager
 from .config import APP_DATA_DIR, load_config, save_config
 from .i18n import tr
 from .ui.main_widget import AgendaMainWidget
@@ -90,6 +91,7 @@ class GlassAgendaApp:
         self.cfg = load_config()
         self.widget = AgendaMainWidget(self.cfg)
         self.watcher = AgendaFileWatcher()
+        self.calendar_sync = CalendarSyncManager(self.app)
         self._settings_dlg: SettingsDialog | None = None
         self._quick_add_dlg: QuickAddDialog | None = None
         self._server: QLocalServer | None = None
@@ -98,18 +100,26 @@ class GlassAgendaApp:
         self._wire_signals()
         self._setup_tray()
         self.watcher.update_sources(self.cfg.sources)
+        self.calendar_sync.configure(
+            self.cfg.calendars, self.cfg.window.calendar_refresh_minutes
+        )
         self.widget.show()
+        QTimer.singleShot(500, self.calendar_sync.sync_now)
         # Stay cleanly embedded on the desktop layer at startup (never jumps over apps);
         # clicking the tray icon or re-launching peeks it to front on demand.
         if self.cfg.window.layer_mode != "desktop":
             QTimer.singleShot(120, self.widget.peek_to_front)
 
     def _wire_signals(self) -> None:
-        self.widget.settings_requested.connect(self.open_settings)
+        self.widget.settings_requested.connect(lambda: self.open_settings(initial_tab=0))
+        self.widget.calendar_settings_requested.connect(lambda: self.open_settings(initial_tab=1))
+        self.widget.calendar_refresh_requested.connect(self.calendar_sync.sync_now)
         self.widget.quick_add_requested.connect(self.open_quick_add)
         self.widget.config_changed.connect(self._save_config)
         self.widget.files_written_by_us.connect(lambda: self.watcher.mute_briefly(700))
         self.watcher.files_changed.connect(self.widget.reload_tasks)
+        self.calendar_sync.events_updated.connect(self._on_calendar_events_updated)
+        self.calendar_sync.sync_state_changed.connect(self.widget.set_calendar_syncing)
 
     def _setup_tray(self) -> None:
         self.tray = QSystemTrayIcon(self.icon, self.app)
@@ -189,14 +199,21 @@ class GlassAgendaApp:
         self.widget.apply_layer_mode()
         self._save_config()
 
-    def open_settings(self) -> None:
+    def open_settings(self, initial_tab: int = 0) -> None:
         if self._settings_dlg is not None and self._settings_dlg.isVisible():
+            self._settings_dlg._tabs.setCurrentIndex(initial_tab)
             self._settings_dlg.raise_()
             self._settings_dlg.activateWindow()
             return
-        dlg = SettingsDialog(self.cfg)
+        dlg = SettingsDialog(
+            self.cfg,
+            initial_tab=initial_tab,
+            calendar_statuses=self.calendar_sync.statuses,
+        )
         dlg.theme_changed.connect(self._on_theme_changed)
         dlg.sources_changed.connect(self._on_sources_changed)
+        dlg.calendars_changed.connect(self._on_calendars_changed)
+        dlg.calendar_sync_requested.connect(self.calendar_sync.sync_now)
         dlg.window_settings_changed.connect(self._on_window_settings_changed)
         dlg.language_changed.connect(self._on_language_changed)
         self._settings_dlg = dlg
@@ -228,8 +245,23 @@ class GlassAgendaApp:
         self.widget.reload_tasks()
         self._save_config()
 
+    def _on_calendars_changed(self) -> None:
+        self._save_config()
+        self.calendar_sync.configure(
+            self.cfg.calendars, self.cfg.window.calendar_refresh_minutes
+        )
+        self.calendar_sync.sync_now()
+        self._on_calendar_events_updated()
+
+    def _on_calendar_events_updated(self) -> None:
+        has_feeds = any(c.enabled for c in self.cfg.calendars)
+        self.widget.set_external_calendar_events(self.calendar_sync.events, has_feeds)
+        if self._settings_dlg is not None and self._settings_dlg.isVisible():
+            self._settings_dlg.update_calendar_statuses(self.calendar_sync.statuses)
+
     def _on_language_changed(self) -> None:
         self.widget.refresh_localization()
+        self.widget.apply_theme()
         self._rebuild_tray_menu()
         self._save_config()
 
@@ -262,6 +294,7 @@ class GlassAgendaApp:
 
     def quit(self) -> None:
         self._save_config()
+        self.calendar_sync.shutdown()
         self.watcher.stop()
         self.widget.cleanup_native()
         self.tray.hide()

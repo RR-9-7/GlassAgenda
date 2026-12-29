@@ -24,6 +24,10 @@
 |:---:|:---:|
 | <img src="docs/screenshots/widget_liquid_glass.png" width="420" alt="Liquid Glass preset" /> | <img src="docs/screenshots/widget_expanded.png" width="420" alt="Obsidian Veil preset" /> |
 
+<br/>
+
+<img src="docs/screenshots/crystal_calendar.png" width="840" alt="Crystal Calendar Popover with Event Dots & Daily Schedule" />
+
 </div>
 
 ---
@@ -39,14 +43,14 @@ Digital task lists in Obsidian or Markdown folders often fail for one simple rea
 ## Full Feature List
 
 ### Visual Craft & Native Desktop Integration
-- **Zero-Artifact Live Frosted Glass:** Samples and pre-blurs your actual Windows or macOS desktop wallpaper with customizable Gaussian blur (`0–50 px`), subtle frosted grain, and a specular 1px glass rim — producing sub-pixel antialiased rounded corners with zero Windows 10 DWM square-corner glitches and 60 FPS dragging.
-- **Seamless "Embedded in Desktop" Mode:** Sits flush on your wallpaper without floating window drop shadows. Toolbar icons, dropdown borders, and scrollbars smoothly fade out (`180 ms`) when your cursor leaves — leaving pure typography fused into your desktop.
-- **"Molasses" (`0–100%`) Viscous Hover Physics:** Custom 60 FPS trajectory-following highlight that glides smoothly across list elements like warm molasses with zero layout jump (`0.00 px` text shift) and `0%` CPU at rest. Action controls (`Focus` / `Open .md`) live in a non-layout floating overlay and appear gently only after pausing on a task.
-- **6 Curated Glass Presets + Full Live Constructor:** Switch between **Liquid Glass** (Apple-inspired light crystal), **Obsidian Veil**, **Pure Mist**, **Crystal Frost**, **Champagne Smoke**, and **Graphite Ink** — or tune every parameter live (blur radius, backdrop & rim colors/opacity, text/accent palette, corner radius, grid density, and any system font).
+- **Zero-Artifact Live Frosted Glass & Custom Background Blending:** blurs your actual desktop wallpaper with customizable blur, subtle frosted grain, and a specular 1px glass rim — or lets you place **any custom background image** directly on the widget and smoothly blend it (`0–100%` opacity + `0–40 px` blur) with your live desktop wallpaper at 60 FPS.
+- **Crystal Calendar Popover (Hover-Peek & Click-Pin) + Universal Calendar Hooks:** Hover the calendar icon next to today's date to peek (auto-closes on leave), or click to pin open. Every date shows exact colored event-count dots alongside a crisp chronological **Day Schedule** on the right, with built-in hooks for **Google Calendar**, **Apple iCloud & native macOS Calendar**, **Outlook / Office 365**, **Yandex Calendar**, **CalDAV** (Nextcloud, Fastmail, Proton), **Notion / `.ics` feeds**, and dated Markdown tasks.
+- **Seamless Mode:** Sits flush on your wallpaper without floating window drop shadows. Toolbar icons, dropdown borders, and scrollbars fade out when your cursor leaves — leaving pure typography fused into your desktop.
+- **"Molasses" Hover Physics:** Custom 60 FPS trajectory-following highlight that glides smoothly across list elements like warm molasses with zero layout jump/
+- **6 Curated Glass Presets + Full Live Constructor:** Switch between minimalistic presets or tune every parameter live (blur radius, backdrop & rim colors/opacity, text/accent palette, corner radius, grid density, and even font).
 - **Bundled Inter Variable Font:** Ships with official **Inter** (SIL OFL-1.1) for crisp Latin and Cyrillic typography out of the box.
 - **True Desktop Layer + Magnetic Snap:**
-  - **Windows 10/11:** Attached to `SHELLDLL_DefView` (stays under apps, survives `Win+D`, hidden from Taskbar & `Alt+Tab`), System Tray peek, global hotkey (`Ctrl+Alt+Space`), and Registry Autostart.
-  - **macOS (Apple Silicon & Intel):** Native `NSWindow` desktop-level pinning via zero-dependency `libobjc` (visible across all Spaces & Exposé, hidden from `Cmd+Tab`), Menu Bar icon, `LaunchAgents` autostart, and `GlassAgenda.app` builder.
+  - **Windows 10/11:** stays under apps, survives `Win+D`, hidden from Taskbar & `Alt+Tab`, System Tray peek, global hotkey (`Ctrl+Alt+Space`), and Registry Autostart.
   - **Magnetic Grid Snap:** Gently snaps to screen edges and center lines while dragging (hold `Alt` for free placement), plus a one-click Position Lock.
 
 ### Productivity & Markdown Engine

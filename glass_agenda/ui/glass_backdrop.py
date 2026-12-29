@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QRect, Qt
+from PySide6.QtCore import QRect, QSize, Qt
 from PySide6.QtGui import QGuiApplication, QImage, QPixmap
 
 try:
@@ -141,6 +141,8 @@ class FrostedWallpaperBackdrop:
         self._cached_key: tuple | None = None
         self._grain_tile: Optional[QPixmap] = None
         self._grain_dpr: float = 1.0
+        self._custom_img_key: tuple | None = None
+        self._custom_img_pixmap: Optional[QPixmap] = None
 
     def grain_tile(self) -> QPixmap:
         """Return a 128x128 ultra-subtle monochrome glass texture tile."""
@@ -232,3 +234,58 @@ class FrostedWallpaperBackdrop:
         cropped = self._blurred_pixmap.copy(ox, oy, cw, ch)
         cropped.setDevicePixelRatio(self._dpr)
         return cropped
+
+    def get_custom_image_pixmap(
+        self, image_path: str, logical_size: QSize, blur_radius: int = 0
+    ) -> Optional[QPixmap]:
+        """Return a cover-fitted, HiDPI-crisp (and optionally blurred) custom background image."""
+        if not HAS_PIL or not image_path:
+            return None
+        p = Path(image_path)
+        if not p.exists() or not p.is_file():
+            return None
+        w_log = max(1, logical_size.width())
+        h_log = max(1, logical_size.height())
+        screen = QGuiApplication.primaryScreen()
+        dpr = max(1.0, float(screen.devicePixelRatio())) if screen else max(1.0, self._dpr)
+        phys_w = max(1, round(w_log * dpr))
+        phys_h = max(1, round(h_log * dpr))
+        radius = max(0, min(50, int(blur_radius)))
+        try:
+            mtime = int(p.stat().st_mtime)
+        except OSError:
+            mtime = 0
+
+        key = (str(p), mtime, phys_w, phys_h, round(dpr, 2), radius)
+        if key == self._custom_img_key and self._custom_img_pixmap is not None:
+            return self._custom_img_pixmap
+
+        try:
+            with Image.open(p) as raw:
+                fitted = ImageOps.fit(
+                    raw.convert("RGBA"), (phys_w, phys_h), Image.Resampling.LANCZOS
+                )
+                phys_r = radius * dpr
+                if phys_r > 0:
+                    if phys_r >= 10:
+                        half = fitted.resize(
+                            (max(1, phys_w // 2), max(1, phys_h // 2)),
+                            Image.Resampling.BILINEAR,
+                        )
+                        blurred_half = half.filter(ImageFilter.GaussianBlur(radius=phys_r / 2.0))
+                        fitted = blurred_half.resize(
+                            (phys_w, phys_h), Image.Resampling.BICUBIC
+                        )
+                    else:
+                        fitted = fitted.filter(ImageFilter.GaussianBlur(radius=phys_r))
+                data = fitted.tobytes("raw", "RGBA")
+                qimg = QImage(
+                    data, fitted.width, fitted.height, fitted.width * 4, QImage.Format_RGBA8888
+                )
+                pm = QPixmap.fromImage(qimg.copy())
+                pm.setDevicePixelRatio(dpr)
+                self._custom_img_pixmap = pm
+                self._custom_img_key = key
+                return pm
+        except Exception:
+            return None
