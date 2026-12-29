@@ -87,7 +87,7 @@
 
 **Windows:**
 ```powershell
-git clone https://github.com/YOUR_USERNAME/GlassAgenda.git
+git clone https://github.com/RR-9-7/GlassAgenda.git
 cd GlassAgenda
 python -m venv .venv
 .\.venv\Scripts\activate
@@ -97,7 +97,7 @@ python run.py
 
 **macOS:**
 ```bash
-git clone https://github.com/YOUR_USERNAME/GlassAgenda.git
+git clone https://github.com/RR-9-7/GlassAgenda.git
 cd GlassAgenda
 python3 -m venv .venv
 source .venv/bin/activate
