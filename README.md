@@ -20,9 +20,9 @@
 
 <div align="center">
 
-| Liquid Glass (Seamless Idle on Desktop) | Obsidian Veil (Multi-Step Project & Routine) |
+| Liquid Glass (Seamless Idle on Desktop) | Obsidian Veil (Multi-Step Project & Molasses Hover) |
 |:---:|:---:|
-| <img src="docs/screenshots/widget_liquid_glass.png" width="400" alt="Liquid Glass preset" /> | <img src="docs/screenshots/widget_expanded.png" width="400" alt="Obsidian Veil preset" /> |
+| <img src="docs/screenshots/widget_liquid_glass.png" width="420" alt="Liquid Glass preset" /> | <img src="docs/screenshots/widget_expanded.png" width="420" alt="Obsidian Veil preset" /> |
 
 </div>
 
@@ -73,7 +73,7 @@ Digital task lists in Obsidian or Markdown folders often fail for one simple rea
 3. **Customize Your Glass (`Settings → Appearance`):** Pick a preset (**Liquid Glass**, **Obsidian Veil**, etc.), dial in **Blur radius**, **Backdrop opacity**, **Molasses (`0–100%`)**, **Font**, and drag the widget anywhere onto your desktop.
 
 <div align="center">
-<img src="docs/screenshots/settings_appearance.png" width="540" alt="GlassAgenda Live Customization Settings" />
+<img src="docs/screenshots/settings_appearance.png" width="580" alt="GlassAgenda Live Customization Settings" />
 </div>
 
 ---
@@ -137,7 +137,7 @@ color: "#A6B9D8"
 
 ### Prebuilt Releases (Recommended)
 Download the latest release from the **[GitHub Releases](../../releases)** page:
-- **Windows 10 / 11:** Unzip `GlassAgenda-Windows.zip` and run **`GlassAgenda.exe`**.
+- **Windows 10 / 11:** Download standalone **`GlassAgenda.exe`** (single file, ready to run) or unzip `GlassAgenda-Windows.zip` for faster startup.
 - **macOS (Apple Silicon):** Unzip `GlassAgenda-macOS.zip`, move **`GlassAgenda.app`** to `/Applications`, and open it (first launch: right-click → *Open* if unsigned).
 
 ### Run from Source

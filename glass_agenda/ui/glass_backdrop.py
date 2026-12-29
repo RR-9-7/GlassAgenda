@@ -137,12 +137,16 @@ class FrostedWallpaperBackdrop:
     def __init__(self) -> None:
         self._blurred_pixmap: Optional[QPixmap] = None
         self._screen_rect: QRect = QRect(0, 0, 1920, 1080)
+        self._dpr: float = 1.0
         self._cached_key: tuple | None = None
         self._grain_tile: Optional[QPixmap] = None
+        self._grain_dpr: float = 1.0
 
     def grain_tile(self) -> QPixmap:
         """Return a 128x128 ultra-subtle monochrome glass texture tile."""
-        if self._grain_tile is not None:
+        screen = QGuiApplication.primaryScreen()
+        dpr = max(1.0, float(screen.devicePixelRatio())) if screen else 1.0
+        if self._grain_tile is not None and abs(self._grain_dpr - dpr) < 0.01:
             return self._grain_tile
         size = 128
         img = QImage(size, size, QImage.Format_ARGB32)
@@ -154,7 +158,10 @@ class FrostedWallpaperBackdrop:
                 lum = 255 if v > 128 else 0
                 argb = (a << 24) | (lum << 16) | (lum << 8) | lum
                 img.setPixel(x, y, argb)
-        self._grain_tile = QPixmap.fromImage(img)
+        pm = QPixmap.fromImage(img)
+        pm.setDevicePixelRatio(dpr)
+        self._grain_tile = pm
+        self._grain_dpr = dpr
         return self._grain_tile
 
     def ensure_ready(self, blur_radius: int) -> bool:
@@ -165,6 +172,9 @@ class FrostedWallpaperBackdrop:
         if not screen:
             return False
         geom = screen.geometry()
+        dpr = max(1.0, float(screen.devicePixelRatio()))
+        phys_w = max(1, round(geom.width() * dpr))
+        phys_h = max(1, round(geom.height() * dpr))
         wp_path, style, tile = _read_desktop_wallpaper_info()
         if not wp_path or not wp_path.exists():
             return False
@@ -174,34 +184,38 @@ class FrostedWallpaperBackdrop:
             mtime = 0
 
         radius = max(0, min(60, int(blur_radius)))
-        key = (str(wp_path), mtime, geom.width(), geom.height(), style, tile, radius)
+        key = (str(wp_path), mtime, phys_w, phys_h, round(dpr, 2), style, tile, radius)
         if key == self._cached_key and self._blurred_pixmap is not None:
             return True
 
         try:
             with Image.open(wp_path) as raw:
-                fitted = _fit_wallpaper(raw, geom.width(), geom.height(), style, tile)
-                if radius > 0:
+                fitted = _fit_wallpaper(raw, phys_w, phys_h, style, tile)
+                phys_radius = radius * dpr
+                if phys_radius > 0:
                     # Downscale 2x -> blur -> upscale for ultra-creamy fast Gaussian blur
-                    if radius >= 10:
+                    if phys_radius >= 10:
                         half = fitted.resize(
-                            (max(1, geom.width() // 2), max(1, geom.height() // 2)),
+                            (max(1, phys_w // 2), max(1, phys_h // 2)),
                             Image.Resampling.BILINEAR,
                         )
-                        blurred_half = half.filter(ImageFilter.GaussianBlur(radius=radius / 2.0))
+                        blurred_half = half.filter(ImageFilter.GaussianBlur(radius=phys_radius / 2.0))
                         blurred = blurred_half.resize(
-                            (geom.width(), geom.height()), Image.Resampling.BICUBIC
+                            (phys_w, phys_h), Image.Resampling.BICUBIC
                         )
                     else:
-                        blurred = fitted.filter(ImageFilter.GaussianBlur(radius=radius))
+                        blurred = fitted.filter(ImageFilter.GaussianBlur(radius=phys_radius))
                 else:
                     blurred = fitted
 
                 rgba = blurred.convert("RGBA")
                 data = rgba.tobytes("raw", "RGBA")
                 qimg = QImage(data, rgba.width, rgba.height, rgba.width * 4, QImage.Format_RGBA8888)
-                self._blurred_pixmap = QPixmap.fromImage(qimg.copy())
+                pm = QPixmap.fromImage(qimg.copy())
+                pm.setDevicePixelRatio(dpr)
+                self._blurred_pixmap = pm
                 self._screen_rect = geom
+                self._dpr = dpr
                 self._cached_key = key
                 return True
         except Exception:
@@ -211,6 +225,10 @@ class FrostedWallpaperBackdrop:
         """Return exact wallpaper-aligned blurred slice for a widget's screen rectangle."""
         if not self.ensure_ready(blur_radius) or self._blurred_pixmap is None:
             return None
-        ox = global_rect.x() - self._screen_rect.x()
-        oy = global_rect.y() - self._screen_rect.y()
-        return self._blurred_pixmap.copy(ox, oy, global_rect.width(), global_rect.height())
+        ox = round((global_rect.x() - self._screen_rect.x()) * self._dpr)
+        oy = round((global_rect.y() - self._screen_rect.y()) * self._dpr)
+        cw = max(1, round(global_rect.width() * self._dpr))
+        ch = max(1, round(global_rect.height() * self._dpr))
+        cropped = self._blurred_pixmap.copy(ox, oy, cw, ch)
+        cropped.setDevicePixelRatio(self._dpr)
+        return cropped

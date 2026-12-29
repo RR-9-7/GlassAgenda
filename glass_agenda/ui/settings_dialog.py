@@ -157,10 +157,42 @@ QSlider::handle:horizontal {
     border-radius: 6px;
 }
 QCheckBox {
-    spacing: 8px;
+    spacing: 9px;
     color: #DDE3EE;
 }
+QCheckBox::indicator {
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 48);
+    background: #171C28;
+}
+QCheckBox::indicator:hover {
+    border-color: rgba(255, 255, 255, 110);
+}
+QCheckBox::indicator:checked {
+    background: #E2E8F0;
+    border-color: #E2E8F0;
+}
 """
+
+
+def _build_settings_qss() -> str:
+    candidates = [
+        Path(__file__).resolve().parent.parent.parent / "assets" / "check_dark.png",
+        Path(sys.executable).resolve().parent / "assets" / "check_dark.png",
+        Path(sys.executable).resolve().parent / "_internal" / "assets" / "check_dark.png",
+    ]
+    if hasattr(sys, "_MEIPASS"):
+        candidates.insert(0, Path(sys._MEIPASS) / "assets" / "check_dark.png")  # type: ignore[attr-defined]
+    for p in candidates:
+        if p.exists():
+            url = p.as_posix()
+            return SETTINGS_QSS + f'\nQCheckBox::indicator:checked {{ image: url("{url}"); }}\n'
+    return SETTINGS_QSS
+
+
+SETTINGS_QSS = _build_settings_qss()
 
 
 class ColorButton(QPushButton):

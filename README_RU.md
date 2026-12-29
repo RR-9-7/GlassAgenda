@@ -20,9 +20,9 @@
 
 <div align="center">
 
-| Liquid Glass (Светлое стекло на обоях) | Obsidian Veil (Многошаговый проект и рутина) |
+| Liquid Glass (Светлое стекло на обоях) | Obsidian Veil (Многошаговый проект и Меласса) |
 |:---:|:---:|
-| <img src="docs/screenshots/widget_liquid_glass.png" width="400" alt="Liquid Glass preset" /> | <img src="docs/screenshots/widget_expanded.png" width="400" alt="Obsidian Veil preset" /> |
+| <img src="docs/screenshots/widget_liquid_glass.png" width="420" alt="Liquid Glass preset" /> | <img src="docs/screenshots/widget_expanded.png" width="420" alt="Obsidian Veil preset" /> |
 
 </div>
 
@@ -72,6 +72,10 @@
    - **`+ Папка`** — автопоиск файлов агенды внутри папки проектов.
 3. **Настрой стекло под свои обои (`Настройки → Внешний вид`):** выбери пресет (**Liquid Glass**, **Obsidian Veil** и др.), покрути **Силу размытия**, **Мелассу (`0–100%`)**, шрифт и перетащи виджет в нужное место рабочего стола.
 
+<div align="center">
+<img src="docs/screenshots/settings_appearance.png" width="580" alt="Конструктор настроек GlassAgenda" />
+</div>
+
 Подробный регламент и синтаксис разметки: **[MARKUP_GUIDE.md](MARKUP_GUIDE.md)**
 
 ---
@@ -80,7 +84,7 @@
 
 ### Готовые релизы (Рекомендуется)
 Скачай архив для своей системы со страницы **[Releases](../../releases)**:
-- **Windows 10 / 11:** распакуй `GlassAgenda-Windows.zip` и запусти **`GlassAgenda.exe`**.
+- **Windows 10 / 11:** скачай один файл **`GlassAgenda.exe`** (сразу запускается) или распакуй `GlassAgenda-Windows.zip` (быстрее стартует).
 - **macOS (Apple Silicon):** распакуй `GlassAgenda-macOS.zip`, перенеси **`GlassAgenda.app`** в `Программы (Applications)` и открой.
 
 ### Запуск из исходников
