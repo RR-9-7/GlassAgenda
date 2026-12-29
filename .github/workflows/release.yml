@@ -31,7 +31,7 @@ jobs:
         run: pytest -v
 
   build-windows:
-    name: Build Windows (.exe)
+    name: Build Windows (.exe + .zip)
     needs: test
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
@@ -44,17 +44,23 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-      - name: Build GlassAgenda.exe
+      - name: Build portable Windows bundle (fast launch)
         shell: cmd
         run: build_exe.bat
-      - name: Package Windows ZIP
+      - name: Package portable Windows ZIP
         shell: pwsh
         run: Compress-Archive -Path dist/GlassAgenda -DestinationPath GlassAgenda-Windows.zip -Force
-      - name: Upload Windows artifact
+      - name: Build standalone single-file GlassAgenda.exe
+        shell: cmd
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --onefile --name GlassAgenda --icon assets\glass_agenda.ico --add-data "MARKUP_GUIDE.md;." --add-data "MARKUP_GUIDE_EN.md;." --add-data "assets\fonts;assets\fonts" --hidden-import PIL.Image --hidden-import PIL.ImageFilter --hidden-import PIL.ImageOps --exclude-module PySide6.QtWebEngine --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtWebEngineWidgets --exclude-module PySide6.Qt3DCore --exclude-module PySide6.Qt3DRender --exclude-module PySide6.QtMultimedia --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick --exclude-module PySide6.QtSql --exclude-module PySide6.QtPdf --exclude-module pytest GlassAgenda.pyw
+      - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
           name: GlassAgenda-Windows
-          path: GlassAgenda-Windows.zip
+          path: |
+            dist/GlassAgenda.exe
+            GlassAgenda-Windows.zip
 
   build-macos:
     name: Build macOS (.app)
@@ -99,5 +105,6 @@ jobs:
         with:
           generate_release_notes: true
           files: |
+            release-assets/GlassAgenda.exe
             release-assets/GlassAgenda-Windows.zip
             release-assets/GlassAgenda-macOS-arm64.zip
