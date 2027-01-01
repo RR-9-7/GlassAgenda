@@ -386,6 +386,7 @@ class AppConfig:
     calendars: list[CalendarFeedConfig] = field(default_factory=list)
     theme: ThemeConfig = field(default_factory=ThemeConfig)
     window: WindowConfig = field(default_factory=WindowConfig)
+    custom_presets: dict[str, dict] = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
@@ -393,6 +394,7 @@ class AppConfig:
             "calendars": [c.to_dict() for c in self.calendars],
             "theme": self.theme.to_dict(),
             "window": self.window.to_dict(),
+            "custom_presets": dict(self.custom_presets),
         }
 
     @classmethod
@@ -401,4 +403,16 @@ class AppConfig:
         calendars = [CalendarFeedConfig.from_dict(c) for c in data.get("calendars", [])]
         theme = ThemeConfig.from_dict(data.get("theme", {}))
         window = WindowConfig.from_dict(data.get("window", {}))
-        return cls(sources=sources, calendars=calendars, theme=theme, window=window)
+        raw_presets = data.get("custom_presets", {})
+        custom_presets = (
+            {str(k): dict(v) for k, v in raw_presets.items() if isinstance(v, dict)}
+            if isinstance(raw_presets, dict)
+            else {}
+        )
+        return cls(
+            sources=sources,
+            calendars=calendars,
+            theme=theme,
+            window=window,
+            custom_presets=custom_presets,
+        )

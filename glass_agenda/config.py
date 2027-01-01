@@ -118,13 +118,93 @@ SOURCE_COLOR_PALETTE = [
 ]
 
 
-def apply_preset(theme: ThemeConfig, preset_key: str) -> ThemeConfig:
+CUSTOM_PRESET_FIELDS: tuple[str, ...] = (
+    "blur_mode",
+    "blur_radius",
+    "glass_grain",
+    "bg_image_path",
+    "bg_image_opacity",
+    "bg_image_blur",
+    "bg_color",
+    "bg_opacity",
+    "card_color",
+    "card_opacity",
+    "text_color",
+    "muted_text_color",
+    "accent_color",
+    "border_color",
+    "border_opacity",
+    "font_family",
+    "font_size",
+    "header_font_size",
+    "badge_font_size",
+    "corner_radius",
+    "card_radius",
+    "density",
+    "auto_hide_chrome",
+    "window_shadow",
+    "molasses",
+)
+
+
+def is_custom_preset_key(preset_key: str) -> bool:
+    return bool(preset_key) and preset_key.startswith("custom:")
+
+
+def snapshot_theme_preset(theme: ThemeConfig, name: str) -> dict:
+    """Capture all visual parameters from a ThemeConfig into a serializable preset dict."""
+    data: dict = {"name": name.strip()}
+    for fld in CUSTOM_PRESET_FIELDS:
+        data[fld] = getattr(theme, fld)
+    return data
+
+
+def save_custom_preset(cfg: AppConfig, name: str) -> str:
+    """Save current theme as a user preset (updates existing preset with the same name)."""
+    clean_name = name.strip()
+    if not clean_name:
+        raise ValueError("Preset name cannot be empty")
+    target_key: str | None = None
+    low = clean_name.lower()
+    for k, v in cfg.custom_presets.items():
+        if str(v.get("name", "")).strip().lower() == low:
+            target_key = k
+            break
+    if not target_key:
+        target_key = f"custom:{uuid.uuid4().hex[:8]}"
+    cfg.custom_presets[target_key] = snapshot_theme_preset(cfg.theme, clean_name)
+    cfg.theme.preset = target_key
+    return target_key
+
+
+def delete_custom_preset(cfg: AppConfig, preset_key: str) -> bool:
+    """Delete a saved user preset by key; returns True if removed."""
+    if preset_key not in cfg.custom_presets:
+        return False
+    del cfg.custom_presets[preset_key]
+    if cfg.theme.preset == preset_key:
+        cfg.theme.preset = ""
+    return True
+
+
+def apply_preset(
+    theme: ThemeConfig,
+    preset_key: str,
+    custom_presets: dict[str, dict] | None = None,
+) -> ThemeConfig:
+    if custom_presets and preset_key in custom_presets:
+        preset = custom_presets[preset_key]
+        theme.preset = preset_key
+        for k, v in preset.items():
+            if k not in ("name", "label", "label_key") and hasattr(theme, k):
+                setattr(theme, k, v)
+        return theme
     if preset_key not in THEME_PRESETS:
         return theme
     preset = THEME_PRESETS[preset_key]
     theme.preset = preset_key
     for k, v in preset.items():
-        if k != "label" and hasattr(theme, k):
+        if k not in ("label", "label_key") and hasattr(theme, k):
             setattr(theme, k, v)
     return theme
 

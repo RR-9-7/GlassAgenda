@@ -37,7 +37,10 @@ from ..config import (
     SOURCE_COLOR_PALETTE,
     THEME_PRESETS,
     apply_preset,
+    delete_custom_preset,
+    is_custom_preset_key,
     is_windows_autostart_enabled,
+    save_custom_preset,
     set_windows_autostart,
 )
 from ..i18n import tr
@@ -632,6 +635,51 @@ class CalendarFeedEditDialog(QDialog):
         self.accept()
 
 
+class _SavePresetDialog(QDialog):
+    """Minimalist dark-mode modal to name & save the current visual style as a custom preset."""
+
+    def __init__(
+        self, lang: str = "ru", initial_name: str = "", parent: QWidget | None = None
+    ) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(tr("set_preset_save_title", lang))
+        self.setMinimumWidth(360)
+        self.setStyleSheet(SETTINGS_QSS)
+
+        v = QVBoxLayout(self)
+        v.setContentsMargins(16, 14, 16, 14)
+        v.setSpacing(10)
+
+        lbl = QLabel(tr("set_preset_save_prompt", lang), self)
+        v.addWidget(lbl)
+
+        self._inp = QLineEdit(initial_name, self)
+        self._inp.setPlaceholderText(tr("set_preset_save_ph", lang))
+        self._inp.selectAll()
+        self._inp.returnPressed.connect(self._accept_if_valid)
+        v.addWidget(self._inp)
+
+        btns = QHBoxLayout()
+        btns.addStretch(1)
+        b_cancel = QPushButton(tr("qa_cancel", lang), self)
+        b_cancel.clicked.connect(self.reject)
+        b_save = QPushButton(tr("src_save", lang), self)
+        b_save.setObjectName("PrimaryBtn")
+        b_save.clicked.connect(self._accept_if_valid)
+        btns.addWidget(b_cancel)
+        btns.addWidget(b_save)
+        v.addLayout(btns)
+
+    def _accept_if_valid(self) -> None:
+        if self._inp.text().strip():
+            self.accept()
+        else:
+            self._inp.setFocus()
+
+    def preset_name(self) -> str:
+        return self._inp.text().strip()
+
+
 class SettingsDialog(QDialog):
     theme_changed = Signal()
     sources_changed = Signal()
@@ -1034,12 +1082,26 @@ class SettingsDialog(QDialog):
         form.setSpacing(9)
         form.setContentsMargins(6, 6, 10, 10)
 
+        preset_row = QHBoxLayout()
+        preset_row.setSpacing(6)
         self._cmb_preset = QComboBox(inner)
-        for key, data in THEME_PRESETS.items():
-            label = tr(data.get("label_key", key), l)
-            self._cmb_preset.addItem(label, key)
         self._cmb_preset.currentIndexChanged.connect(self._on_preset_selected)
-        form.addRow(tr("set_preset", l), self._cmb_preset)
+        preset_row.addWidget(self._cmb_preset, 1)
+
+        self._btn_save_preset = QPushButton(tr("set_preset_save", l), inner)
+        self._btn_save_preset.clicked.connect(self._save_current_preset)
+        preset_row.addWidget(self._btn_save_preset)
+
+        self._btn_del_preset = QPushButton("", inner)
+        self._btn_del_preset.setObjectName("DangerBtn")
+        self._btn_del_preset.setIcon(vector_icon("close", "#EFA3AC", 12, 1.4, 220))
+        self._btn_del_preset.setFixedSize(30, 28)
+        self._btn_del_preset.setStyleSheet("padding: 0px;")
+        self._btn_del_preset.setToolTip(tr("set_preset_delete_tip", l))
+        self._btn_del_preset.clicked.connect(self._delete_selected_preset)
+        preset_row.addWidget(self._btn_del_preset)
+
+        form.addRow(tr("set_preset", l), preset_row)
 
         self._cmb_blur = QComboBox(inner)
         self._cmb_blur.addItem(tr("set_blur_frosted", l), "frosted")
@@ -1310,9 +1372,13 @@ class SettingsDialog(QDialog):
             self._chk_cal_tasks.setChecked(w.calendar_show_tasks)
             self._spn_cal_refresh.setValue(max(5, min(120, w.calendar_refresh_minutes)))
 
+            self._rebuild_preset_combo()
             idx = self._cmb_preset.findData(t.preset)
             if idx >= 0:
                 self._cmb_preset.setCurrentIndex(idx)
+            self._btn_del_preset.setEnabled(
+                is_custom_preset_key(t.preset) and t.preset in self.cfg.custom_presets
+            )
             idx = self._cmb_blur.findData(t.blur_mode)
             if idx >= 0:
                 self._cmb_blur.setCurrentIndex(idx)
@@ -1374,13 +1440,53 @@ class SettingsDialog(QDialog):
         finally:
             self._syncing = False
 
+    def _rebuild_preset_combo(self) -> None:
+        l = self.lang
+        self._cmb_preset.blockSignals(True)
+        try:
+            self._cmb_preset.clear()
+            for key, data in THEME_PRESETS.items():
+                label = tr(data.get("label_key", key), l)
+                self._cmb_preset.addItem(label, key)
+            if self.cfg.custom_presets:
+                self._cmb_preset.insertSeparator(self._cmb_preset.count())
+                tag = tr("set_preset_custom_tag", l)
+                for key, data in self.cfg.custom_presets.items():
+                    name = str(data.get("name", key))
+                    self._cmb_preset.addItem(f"{name} · {tag}", key)
+        finally:
+            self._cmb_preset.blockSignals(False)
+
     def _on_preset_selected(self) -> None:
         if self._syncing:
             return
-        key = str(self._cmb_preset.currentData())
-        apply_preset(self.cfg.theme, key)
+        raw = self._cmb_preset.currentData()
+        if not raw:
+            return
+        key = str(raw)
+        apply_preset(self.cfg.theme, key, self.cfg.custom_presets)
         self._sync_ui_from_config()
         self.theme_changed.emit()
+
+    def _save_current_preset(self) -> None:
+        cur_key = self.cfg.theme.preset
+        initial = ""
+        if cur_key in self.cfg.custom_presets:
+            initial = str(self.cfg.custom_presets[cur_key].get("name", ""))
+        dlg = _SavePresetDialog(self.lang, initial_name=initial, parent=self)
+        if dlg.exec() == QDialog.Accepted:
+            name = dlg.preset_name()
+            if name:
+                save_custom_preset(self.cfg, name)
+                self._sync_ui_from_config()
+                self.theme_changed.emit()
+
+    def _delete_selected_preset(self) -> None:
+        raw = self._cmb_preset.currentData()
+        key = str(raw) if raw else ""
+        if is_custom_preset_key(key) and delete_custom_preset(self.cfg, key):
+            self._sync_ui_from_config()
+            self.theme_changed.emit()
 
     def _update_bg_image_controls(self) -> None:
         p = self.cfg.theme.bg_image_path.strip()
